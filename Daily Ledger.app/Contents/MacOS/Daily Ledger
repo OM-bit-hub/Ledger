@@ -1,0 +1,23 @@
+#!/bin/bash
+set -euo pipefail
+
+# Resolve Ledger folder containing ledger_desktop.py (3 levels up from Contents/MacOS)
+APP_DIR="$(cd "$(dirname "$0")/../../.." && pwd)"
+CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+PROFILE="$APP_DIR/.desktop_profile"
+LOG="$APP_DIR/.ledger_desktop.log"
+
+# If already running on 8787, just bring up the desktop window
+if /usr/bin/curl -sf "http://127.0.0.1:8787/api/ping" >/dev/null 2>&1; then
+  if [ -x "$CHROME" ]; then
+    mkdir -p "$PROFILE"
+    nohup "$CHROME" --app="http://127.0.0.1:8787/" --window-size=1440,880 --user-data-dir="$PROFILE" --no-first-run --no-default-browser-check --disable-extensions >/dev/null 2>&1 &
+  else
+    /usr/bin/open "http://127.0.0.1:8787/"
+  fi
+  exit 0
+fi
+
+# Start Python Excel-backed desktop server cleanly in background
+nohup /usr/bin/python3 "$APP_DIR/ledger_desktop.py" --port 8787 >>"$LOG" 2>&1 &
+exit 0

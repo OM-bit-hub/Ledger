@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Ledger — Simple Transaction Register</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            <line x1="8" y1="7" x2="16" y2="7"></line>
+            <line x1="8" y1="11" x2="16" y2="11"></line>
+            <line x1="8" y1="15" x2="12" y2="15"></line>
+          </svg>
+        </div>
+        <div>
+          <h1 id="ledgerTitle" class="brand-title">Daily Ledger</h1>
+          <p class="brand-subtitle">
+            <span id="ledgerSubtitle">Simple transaction register</span>
+            <span class="dot-sep" aria-hidden="true">·</span>
+            <span id="saveStatus" class="save-status">Saved locally</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="topbar-actions no-print">
+        <button type="button" class="btn btn-topbar" id="btnImportCsv" title="Import transactions from a CSV file">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          <span>Import CSV</span>
+        </button>
+        <input type="file" id="csvFileInput" accept=".csv,text/csv" hidden />
+
+        <button type="button" class="btn btn-topbar" id="btnExportCsv" title="Download ledger as CSV (opens in Excel / Sheets)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Export CSV</span>
+        </button>
+
+        <button type="button" class="btn btn-topbar" id="btnPrint" title="Print ledger or save as PDF">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+            <rect x="6" y="14" width="12" height="8"></rect>
+          </svg>
+          <span>Print</span>
+        </button>
+
+        <button type="button" class="btn btn-topbar btn-icon-only" id="btnSettings" aria-label="Settings" title="Settings & backup">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Excel Database Strip (Desktop Mode) -->
+    <div class="db-bar no-print" id="dbBar" hidden>
+      <div class="db-info">
+        <span class="db-dot" id="dbDot" aria-hidden="true"></span>
+        <span class="db-label">Excel Database:</span>
+        <strong class="db-name" id="dbFileName" title="">Daily_Ledger_Template.xlsx</strong>
+        <span class="db-meta" id="dbMeta">Live synced</span>
+      </div>
+      <div class="db-actions">
+        <button type="button" class="btn btn-excel btn-xs" id="btnOpenExcel" title="Open this Excel file in Microsoft Excel / Numbers">Open in Excel</button>
+        <button type="button" class="btn btn-ghost btn-xs" id="btnReloadExcel" title="Reload latest rows saved directly in Excel">Reload</button>
+        <button type="button" class="btn btn-ghost btn-xs" id="btnSwitchExcel" title="Switch to another .xlsx ledger file">Switch File</button>
+        <button type="button" class="btn btn-ghost btn-xs" id="btnNewExcel" title="Create a brand new .xlsx ledger database">New File</button>
+        <button type="button" class="btn btn-ghost btn-xs" id="btnRevealFinder" title="Show this Excel file in Finder or Explorer">Show File</button>
+      </div>
+    </div>
+
+    <div class="db-alert db-alert-warn no-print" id="dbLockBanner" hidden>
+      <span><strong>Excel file is currently open elsewhere.</strong> Save and close it in Excel before editing here, then click Reload.</span>
+      <button type="button" class="btn btn-ghost btn-xs" id="btnReloadFromLock">Reload</button>
+    </div>
+
+    <div class="db-alert db-alert-info no-print" id="dbExternalBanner" hidden>
+      <span><strong>External changes detected</strong> in the Excel file. Reload to see the latest rows.</span>
+      <button type="button" class="btn btn-primary btn-xs" id="btnReloadFromExt">Reload Now</button>
+    </div>
+
+    <!-- Print-only Meta Strip -->
+    <div class="print-meta" id="printMeta"></div>
+
+    <!-- Summary Cards -->
+    <section class="summary-grid" aria-label="Ledger summary">
+      <div class="summary-card card-credit">
+        <div class="summary-top">
+          <div class="summary-label">Total Credit <span class="summary-hint">(Money In)</span></div>
+          <span class="summary-icon" aria-hidden="true">↓</span>
+        </div>
+        <div class="summary-value" id="sumCredit">₹0.00</div>
+        <div class="summary-sub" id="sumCreditCount">0 entries</div>
+      </div>
+
+      <div class="summary-card card-debit">
+        <div class="summary-top">
+          <div class="summary-label">Total Debit <span class="summary-hint">(Money Out)</span></div>
+          <span class="summary-icon" aria-hidden="true">↑</span>
+        </div>
+        <div class="summary-value" id="sumDebit">₹0.00</div>
+        <div class="summary-sub" id="sumDebitCount">0 entries</div>
+      </div>
+
+      <div class="summary-card card-balance">
+        <div class="summary-top">
+          <div class="summary-label">Net Balance</div>
+          <span class="summary-icon" aria-hidden="true">₹</span>
+        </div>
+        <div class="summary-value" id="sumBalance">₹0.00</div>
+        <div class="summary-sub" id="sumBalanceNote">Credit minus Debit</div>
+      </div>
+
+      <div class="summary-card card-count">
+        <div class="summary-top">
+          <div class="summary-label">Transactions</div>
+          <span class="summary-icon" aria-hidden="true">#</span>
+        </div>
+        <div class="summary-value" id="sumEntries">0</div>
+        <div class="summary-sub" id="sumEntriesNote">Showing all entries</div>
+      </div>
+    </section>
+
+    <!-- Quick Entry Form Card -->
+    <section class="panel entry-panel is-mode-debit no-print" id="entryPanel" aria-label="Add or edit transaction">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <h2 id="formHeading" class="panel-title">New Entry</h2>
+          <span id="editingBadge" class="editing-badge" hidden>Editing Sr. No. <span id="editingSrNo"></span></span>
+        </div>
+
+        <div class="mode-switch" role="tablist" aria-label="Transaction direction">
+          <button type="button" class="mode-btn is-active is-debit" data-mode="debit" role="tab" aria-selected="true">
+            <span class="mode-dot debit-dot" aria-hidden="true"></span>
+            Debit (Out)
+          </button>
+          <button type="button" class="mode-btn" data-mode="credit" role="tab" aria-selected="false">
+            <span class="mode-dot credit-dot" aria-hidden="true"></span>
+            Credit (In)
+          </button>
+          <button type="button" class="mode-btn" data-mode="both" role="tab" aria-selected="false" title="Enter both Debit and Credit in one row">
+            Both
+          </button>
+        </div>
+      </div>
+
+      <form id="entryForm" class="entry-form" autocomplete="off">
+        <input type="hidden" id="editingId" value="" />
+
+        <div class="form-grid">
+          <div class="field field-date">
+            <div class="label-row">
+              <label for="inputDate">Date <span class="req">*</span></label>
+              <button type="button" class="info-btn" data-tip="Date when this transaction happened. Defaults to today and remembers your last used date for fast batch entry." aria-label="About Date field">i</button>
+            </div>
+            <input type="date" id="inputDate" required />
+          </div>
+
+          <div class="field field-particular">
+            <div class="label-row">
+              <label for="inputParticular">Particular (Narration) <span class="req">*</span></label>
+              <button type="button" class="info-btn" data-tip="Short description of what the transaction was for (e.g., Office stationery, Shop rent, Client invoice #12)." aria-label="About Particular field">i</button>
+            </div>
+            <input type="text" id="inputParticular" placeholder="e.g., Office stationery, Client invoice #12" required />
+          </div>
+
+          <div class="field field-type">
+            <div class="label-row">
+              <label for="inputType">Type (Transaction)</label>
+              <button type="button" class="info-btn" data-tip="Category for grouping and reports (e.g., Expense, Sales, Salary, Rent). Pick from suggestions or type your own custom type." aria-label="About Type field">i</button>
+            </div>
+            <input type="text" id="inputType" list="typeList" placeholder="e.g., Expense, Sales, Salary" />
+            <datalist id="typeList"></datalist>
+          </div>
+
+          <div class="field field-payee">
+            <div class="label-row">
+              <label for="inputPayee" id="labelPayee">Payment To Whom</label>
+              <button type="button" class="info-btn" id="tipPayee" data-tip="Person, shop, customer, or company you paid money to (or received money from). Past names auto-suggest as you type." aria-label="About Payment To Whom field">i</button>
+            </div>
+            <input type="text" id="inputPayee" list="payeeList" placeholder="Person, shop, or company name" />
+            <datalist id="payeeList"></datalist>
+          </div>
+
+          <div class="field field-amount field-debit-box" id="debitField">
+            <div class="label-row">
+              <label for="inputDebit" class="label-debit">Debit Amount (<span class="curr-sym">₹</span>)</label>
+              <button type="button" class="info-btn is-debit" data-tip="Money going OUT (expenses, bills, purchases, payments made). This subtracts from your Net Balance." aria-label="About Debit Amount field">i</button>
+            </div>
+            <input type="number" id="inputDebit" step="0.01" min="0" inputmode="decimal" placeholder="0.00" />
+          </div>
+
+          <div class="field field-amount field-credit-box" id="creditField" hidden>
+            <div class="label-row">
+              <label for="inputCredit" class="label-credit">Credit Amount (<span class="curr-sym">₹</span>)</label>
+              <button type="button" class="info-btn is-credit" data-tip="Money coming IN (sales, income, payments received, refunds). This adds to your Net Balance." aria-label="About Credit Amount field">i</button>
+            </div>
+            <input type="number" id="inputCredit" step="0.01" min="0" inputmode="decimal" placeholder="0.00" />
+          </div>
+
+          <div class="field field-paymode" id="payModeField">
+            <div class="label-row">
+              <label for="inputPayMode">Mode of Payment (Debit)</label>
+              <button type="button" class="info-btn is-debit" data-tip="How you paid for a Debit entry (Cash, UPI, Bank Transfer, Card, Cheque). Click a quick chip below or type your own." aria-label="About Mode of Payment field">i</button>
+            </div>
+            <input type="text" id="inputPayMode" list="payModeList" placeholder="Cash, UPI, Bank, Card..." />
+            <datalist id="payModeList"></datalist>
+            <div class="quick-chips" id="payModeChips" aria-label="Quick payment modes"></div>
+          </div>
+
+          <div class="field field-receipt" id="receiptField" hidden>
+            <div class="label-row">
+              <label for="inputReceipt">Receipt (Credit)</label>
+              <button type="button" class="info-btn is-credit" data-tip="Receipt number or method received for a Credit entry (e.g., RCP-101 · UPI, Cash, Bank Transfer). Click a chip or type a ref." aria-label="About Receipt field">i</button>
+            </div>
+            <input type="text" id="inputReceipt" list="receiptList" placeholder="e.g., RCP-101, Cash, UPI, Bank" />
+            <datalist id="receiptList"></datalist>
+            <div class="quick-chips" id="receiptChips" aria-label="Quick receipt options"></div>
+          </div>
+
+          <div class="field field-remark">
+            <div class="label-row">
+              <label for="inputRemark">Remark</label>
+              <button type="button" class="info-btn" data-tip="Optional extra note such as a bill/invoice number, UTR/transaction ID, or reminder for future reference." aria-label="About Remark field">i</button>
+            </div>
+            <input type="text" id="inputRemark" placeholder="Optional note or reference" />
+          </div>
+        </div>
+
+        <div class="form-error" id="formError" role="alert" hidden></div>
+
+        <div class="form-actions">
+          <p class="form-hint">Press <kbd>Enter</kbd> to save · Auto-numbered by date</p>
+          <div class="form-buttons">
+            <button type="button" class="btn btn-ghost" id="btnCancelEdit" hidden>Cancel Edit</button>
+            <button type="button" class="btn btn-ghost" id="btnClearForm">Clear</button>
+            <button type="submit" class="btn btn-primary" id="btnSubmit">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              <span id="btnSubmitLabel">Add Entry</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- Ledger Register Panel -->
+    <section class="panel register-panel" aria-label="Transaction register">
+      <!-- Filter Toolbar -->
+      <div class="toolbar no-print">
+        <div class="search-wrap">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="search" id="searchInput" placeholder="Search particular, payee, type, receipt, remark..." aria-label="Search transactions" />
+        </div>
+
+        <div class="toolbar-controls">
+          <div class="date-pills" role="group" aria-label="Quick date range">
+            <button type="button" class="pill is-active" data-range="all">All</button>
+            <button type="button" class="pill" data-range="today">Today</button>
+            <button type="button" class="pill" data-range="month">This Month</button>
+            <button type="button" class="pill" data-range="lastMonth">Last Month</button>
+          </div>
+
+          <div class="date-range-inputs">
+            <input type="date" id="filterFrom" aria-label="From date" title="From date" />
+            <span class="range-sep">to</span>
+            <input type="date" id="filterTo" aria-label="To date" title="To date" />
+          </div>
+
+          <select id="filterDirection" aria-label="Filter by Debit or Credit">
+            <option value="all">Debit &amp; Credit</option>
+            <option value="debit">Debit Only</option>
+            <option value="credit">Credit Only</option>
+          </select>
+
+          <select id="filterType" aria-label="Filter by transaction type">
+            <option value="">All Types</option>
+          </select>
+
+          <select id="sortOrder" aria-label="Sort order">
+            <option value="asc">Oldest first</option>
+            <option value="desc">Newest first</option>
+          </select>
+
+          <button type="button" class="btn btn-ghost btn-sm" id="btnResetFilters" hidden>Clear filters</button>
+          <span class="toolbar-tip">Double-click any row or click <strong>Edit</strong> to update</span>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="table-wrap" id="tableWrap">
+        <table class="ledger-table" id="ledgerTable">
+          <thead>
+            <tr>
+              <th class="col-sr">Sr.<br />No.</th>
+              <th class="col-date">Date</th>
+              <th class="col-particular">Particular<br />(Narration)</th>
+              <th class="col-type">Type</th>
+              <th class="col-payee">Payment<br />To Whom</th>
+              <th class="col-num col-debit">Debit</th>
+              <th class="col-num col-credit">Credit</th>
+              <th class="col-receipt">Receipt<br />(Credit)</th>
+              <th class="col-mode">Mode of Payment<br />(Debit)</th>
+              <th class="col-remark">Remark</th>
+              <th class="col-num col-balance" id="thBalance">Balance</th>
+              <th class="col-actions no-print">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="ledgerBody"></tbody>
+          <tfoot id="ledgerFoot" hidden>
+            <tr>
+              <td colspan="5" class="foot-label" id="footLabel">Totals</td>
+              <td class="col-num foot-debit" id="footDebit">₹0.00</td>
+              <td class="col-num foot-credit" id="footCredit">₹0.00</td>
+              <td colspan="3" class="foot-spacer"></td>
+              <td class="col-num foot-balance" id="footBalance">₹0.00</td>
+              <td class="no-print"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <!-- Empty States -->
+      <div class="empty-state" id="emptyState" hidden>
+        <div class="empty-icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+            <line x1="7" y1="9" x2="17" y2="9"></line>
+            <line x1="7" y1="13" x2="13" y2="13"></line>
+            <line x1="7" y1="17" x2="11" y2="17"></line>
+          </svg>
+        </div>
+        <h3>No transactions yet</h3>
+        <p>Start recording your daily entries in the form above, import a CSV file, or preview the app with sample records.</p>
+        <div class="empty-actions">
+          <button type="button" class="btn btn-primary" id="btnFocusEntry">Add First Entry</button>
+          <button type="button" class="btn btn-ghost" id="btnLoadSamples">Load Sample Entries</button>
+        </div>
+      </div>
+
+      <div class="empty-state" id="noMatchState" hidden>
+        <h3>No matching entries</h3>
+        <p>Try clearing or adjusting your search and date filters.</p>
+        <div class="empty-actions">
+          <button type="button" class="btn btn-ghost" id="btnClearFromEmpty">Clear Filters</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Settings & Backup Modal -->
+  <dialog id="settingsModal" class="modal">
+    <form method="dialog" class="modal-card" id="settingsForm">
+      <div class="modal-header">
+        <h2>Ledger Settings</h2>
+        <button type="button" class="btn btn-ghost btn-icon-only" id="btnCloseSettings" aria-label="Close settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="settings-grid">
+          <div class="field">
+            <label for="setLedgerTitle">Ledger Title</label>
+            <input type="text" id="setLedgerTitle" placeholder="Daily Ledger" />
+          </div>
+          <div class="field">
+            <label for="setLedgerSubtitle">Subtitle / Account Name</label>
+            <input type="text" id="setLedgerSubtitle" placeholder="Simple transaction register" />
+          </div>
+        </div>
+
+        <div class="settings-grid">
+          <div class="field">
+            <label for="setCurrency">Currency</label>
+            <select id="setCurrency">
+              <option value="INR">₹ — Indian Rupee (INR)</option>
+              <option value="USD">$ — US Dollar (USD)</option>
+              <option value="EUR">€ — Euro (EUR)</option>
+              <option value="GBP">£ — British Pound (GBP)</option>
+              <option value="AED">AED — UAE Dirham</option>
+              <option value="CUSTOM">Custom symbol…</option>
+            </select>
+          </div>
+          <div class="field" id="customCurrencyWrap" hidden>
+            <label for="setCustomCurrency">Custom Symbol</label>
+            <input type="text" id="setCustomCurrency" maxlength="6" placeholder="e.g., Rs." />
+          </div>
+          <div class="field">
+            <label for="setOpeningBalance">Opening Balance</label>
+            <input type="number" id="setOpeningBalance" step="0.01" placeholder="0.00" />
+            <small class="field-help">Positive = opening Credit balance; negative = Debit.</small>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="setDefaultTypes">Suggested Types (comma-separated)</label>
+          <input type="text" id="setDefaultTypes" placeholder="Expense, Income, Sales, Purchase, Salary, Rent" />
+        </div>
+
+        <div class="field">
+          <label for="setDefaultModes">Quick Payment Modes (comma-separated)</label>
+          <input type="text" id="setDefaultModes" placeholder="Cash, UPI, Bank Transfer, Card, Cheque" />
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="setShowBalanceCol" />
+          <span>Show running <strong>Balance</strong> column in the table</span>
+        </label>
+
+        <hr class="divider" />
+
+        <div class="backup-section">
+          <h3>Backup &amp; Data</h3>
+          <p class="field-help">All records are stored locally in this browser. Export a backup anytime for safekeeping or to move to another computer.</p>
+          <div class="backup-buttons">
+            <button type="button" class="btn btn-ghost btn-sm" id="btnExportJson">Download JSON Backup</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnImportJson">Restore JSON Backup</button>
+            <input type="file" id="jsonFileInput" accept=".json,application/json" hidden />
+            <button type="button" class="btn btn-danger-ghost btn-sm" id="btnClearAll">Delete All Entries</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="btnCancelSettings">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Settings</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Shared Floating Info Tooltip -->
+  <div id="infoTooltip" class="info-tooltip no-print" role="tooltip" hidden></div>
+
+  <!-- Toast Notification (Undo / Status) -->
+  <div id="toast" class="toast no-print" role="status" aria-live="polite" hidden>
+    <span id="toastMessage"></span>
+    <button type="button" id="toastAction" class="toast-action" hidden></button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

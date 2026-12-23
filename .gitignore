@@ -1,0 +1,15 @@
+# Local runtime state & private cache
+.desktop_profile/
+.ledger_backups/
+.ledger_prefs.json
+.ledger_desktop.log
+__pycache__/
+*.pyc
+*.tmp
+
+# Microsoft Excel temporary lock files
+~$*.xlsx
+~$*.xls
+
+# macOS Finder metadata
+.DS_Store
