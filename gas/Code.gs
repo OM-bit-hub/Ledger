@@ -346,11 +346,14 @@ function handleReplaceEntries_(req, username) {
 
       var dataRange = ledger.getRange(START_ROW, 2, inputRows.length, 9);
       dataRange.setValues(inputRows);
-      // Format Date, Debit, Credit cleanly so sheets & formulas stay sharp.
+      // Format Date (DD/MM/YYYY) and Rupee amounts (₹) cleanly.
       ledger.getRange(START_ROW, 2, inputRows.length, 1).setNumberFormat('dd/mm/yyyy');
-      ledger.getRange(START_ROW, 6, inputRows.length, 2).setNumberFormat('#,##0.00');
+      ledger.getRange(START_ROW, 6, inputRows.length, 2).setNumberFormat('₹#,##0.00;-₹#,##0.00;"-"');
+      ledger.getRange(START_ROW, 11, inputRows.length, 1).setNumberFormat('₹#,##0.00;-₹#,##0.00;"-"');
       ledger.getRange(START_ROW, 12, metaRows.length, 2).setValues(metaRows);
     }
+    ledger.getRange('A4').setNumberFormat('₹#,##0.00;-₹#,##0.00;"-"');
+    ledger.getRange('C4:F4').setNumberFormat('₹#,##0.00;-₹#,##0.00;"-"');
 
     SpreadsheetApp.flush();
     return jsonResponse_({ ok: true, data: buildSnapshot_(username) });
@@ -381,7 +384,7 @@ function handleSaveSettings_(req, username) {
 
     // 2. Opening balance -> Daily Ledger!A4
     if (input.openingBalance != null) {
-      ledger.getRange('A4').setValue(roundSigned_(input.openingBalance));
+      ledger.getRange('A4').setValue(roundSigned_(input.openingBalance)).setNumberFormat('₹#,##0.00;-₹#,##0.00;"-"');
     }
 
     // 3. Report year -> Summary!B3
