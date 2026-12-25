@@ -5,13 +5,16 @@
  *   Open the Sheet in Google Drive -> Extensions -> Apps Script -> paste this file.
  *
  * First-time setup (run from the Apps Script Editor toolbar):
- *   1. Edit/call setupCredentials() once with your chosen username & password
- *      (or run setupFirstTime_() below after replacing the placeholders temporarily,
- *       then clear the password from the file!).
- *   2. Deploy -> New deployment -> Web app:
+ *   1. If you created a STANDALONE script (script.google.com) instead of
+ *      opening Extensions -> Apps Script inside the Sheet, set SPREADSHEET_ID
+ *      below to the Sheet ID from its URL (or save it in Script Properties as
+ *      LEDGER_SHEET_ID).
+ *   2. Edit/call setupFirstTime() once with your chosen username & password,
+ *      then restore the placeholders.
+ *   3. Deploy -> New deployment -> Web app:
  *        - Execute as: Me
  *        - Who has access: Anyone
- *   3. Copy the /exec Web App URL and use it on the Daily Ledger login screen.
+ *   4. Copy the /exec Web App URL and use it on the Daily Ledger login screen.
  *
  * SECURITY:
  *   - Never commit real passwords to GitHub.
@@ -26,9 +29,14 @@ var MAX_ACTIVE_SESSIONS = 20;
 var MAX_LOGIN_ATTEMPTS = 10;
 var LOCKOUT_SECONDS = 600; // 10 minutes
 
+// Only needed if this script is standalone (NOT opened via Extensions -> Apps Script).
+// Paste the ID between /d/ and /edit in your Google Sheet URL, OR leave blank when bound.
+var SPREADSHEET_ID = '';
+
 var PROP_AUTH = 'LEDGER_AUTH_V1';
 var PROP_SESSIONS = 'LEDGER_SESSIONS_V1';
 var PROP_LAST_ROW = 'LEDGER_LAST_ROW_V1';
+var PROP_SHEET_ID = 'LEDGER_SHEET_ID';
 
 var CONFIG_SHEET_NAME = '_Config';
 var DEFAULT_TYPES = [
@@ -89,7 +97,7 @@ function setupCredentials(username, password) {
   // Rotating credentials invalidates older sessions for safety.
   props.deleteProperty(PROP_SESSIONS);
 
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = getSpreadsheet_();
   ensureSheetStructure_(ss);
   Logger.log('Daily Ledger ready for user: ' + cleanUser);
 }
@@ -106,7 +114,7 @@ function revokeAllSessions() {
  * Quick diagnostic check you can run inside the Apps Script Editor.
  */
 function testSetup() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = getSpreadsheet_();
   var props = PropertiesService.getScriptProperties();
   var authRaw = props.getProperty(PROP_AUTH);
   var ledger = getLedgerSheet_(ss);
@@ -240,7 +248,7 @@ function handleLogin_(req) {
   }
   saveSessions_(sessions);
 
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = getSpreadsheet_();
   ensureSheetStructure_(ss);
 
   return jsonResponse_({
@@ -300,7 +308,7 @@ function handleReplaceEntries_(req, username) {
   lock.waitLock(15000);
   try {
     var rawEntries = Array.isArray(req.entries) ? req.entries : [];
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var ss = getSpreadsheet_();
     ensureSheetStructure_(ss);
     var ledger = getLedgerSheet_(ss);
     var tz = ss.getSpreadsheetTimeZone() || 'Asia/Kolkata';
@@ -356,7 +364,7 @@ function handleSaveSettings_(req, username) {
   lock.waitLock(15000);
   try {
     var input = req.settings || {};
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var ss = getSpreadsheet_();
     ensureSheetStructure_(ss);
     var ledger = getLedgerSheet_(ss);
 
@@ -416,7 +424,7 @@ function handleSaveSettings_(req, username) {
  * ===================================================================== */
 
 function buildSnapshot_(username) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = getSpreadsheet_();
   ensureSheetStructure_(ss);
   var ledger = getLedgerSheet_(ss);
   var tz = ss.getSpreadsheetTimeZone() || 'Asia/Kolkata';
@@ -507,6 +515,19 @@ function buildSnapshot_(username) {
     },
     entries: entries,
   };
+}
+
+function getSpreadsheet_() {
+  var active = SpreadsheetApp.getActiveSpreadsheet();
+  if (active) return active;
+  var id = String(SPREADSHEET_ID || PropertiesService.getScriptProperties().getProperty(PROP_SHEET_ID) || '').trim();
+  if (!id) {
+    throw new Error(
+      'No spreadsheet linked. Either paste this script inside your Google Sheet (Extensions -> Apps Script), ' +
+      'or set SPREADSHEET_ID at the top of Code.gs to your Google Sheet ID.'
+    );
+  }
+  return SpreadsheetApp.openById(id);
 }
 
 function getLedgerSheet_(ss) {

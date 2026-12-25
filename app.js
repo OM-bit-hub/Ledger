@@ -7,7 +7,7 @@
   // Optional: Paste your deployed Google Apps Script Web App "/exec" URL here
   // before pushing to GitHub Pages so users only enter username & password.
   // Leave empty to enter the URL once on the sign-in screen instead.
-  const DEFAULT_CLOUD_API_URL = '';
+  const DEFAULT_CLOUD_API_URL = 'https://script.google.com/macros/s/AKfycbzhcS-0JfEzm3xegI7cRGapSA24E5ut-aY6J3qSFod3fr8fZ3PpS4_ta5i2M9nJ4_eU/exec';
   const STORAGE_KEY_CLOUD_URL = 'daily_ledger_cloud_url_v1';
   const STORAGE_KEY_CLOUD_TOKEN = 'daily_ledger_cloud_token_v1';
   const STORAGE_KEY_CLOUD_USER = 'daily_ledger_cloud_user_v1';
