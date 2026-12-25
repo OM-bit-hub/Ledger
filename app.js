@@ -4,6 +4,16 @@
   const STORAGE_KEY_ENTRIES = 'daily_ledger_entries_v1';
   const STORAGE_KEY_SETTINGS = 'daily_ledger_settings_v1';
 
+  // Optional: Paste your deployed Google Apps Script Web App "/exec" URL here
+  // before pushing to GitHub Pages so users only enter username & password.
+  // Leave empty to enter the URL once on the sign-in screen instead.
+  const DEFAULT_CLOUD_API_URL = '';
+  const STORAGE_KEY_CLOUD_URL = 'daily_ledger_cloud_url_v1';
+  const STORAGE_KEY_CLOUD_TOKEN = 'daily_ledger_cloud_token_v1';
+  const STORAGE_KEY_CLOUD_USER = 'daily_ledger_cloud_user_v1';
+  const STORAGE_KEY_OFFLINE_PREF = 'daily_ledger_offline_pref_v1';
+  const STORAGE_KEY_CLOUD_CACHE = 'daily_ledger_cloud_cache_v1';
+
   const CURRENCY_MAP = {
     INR: { symbol: '₹', locale: 'en-IN' },
     USD: { symbol: '$', locale: 'en-US' },
@@ -25,6 +35,14 @@
 
   const state = {
     desktopMode: false,
+    cloudMode: false,
+    cloudApiUrl: '',
+    cloudToken: '',
+    cloudUser: '',
+    cloudSheetName: '',
+    cloudSheetUrl: '',
+    cloudSyncing: false,
+    cloudError: '',
     excelPath: '',
     excelName: '',
     excelLocked: false,
@@ -46,6 +64,8 @@
     undoPayload: null,
     toastTimer: null,
   };
+
+  let cloudWriteQueue = Promise.resolve();
 
   // DOM Helper
   const $ = (id) => document.getElementById(id);
@@ -70,6 +90,33 @@
     btnRevealFinder: $('btnRevealFinder'),
     btnReloadFromLock: $('btnReloadFromLock'),
     btnReloadFromExt: $('btnReloadFromExt'),
+
+    cloudBar: $('cloudBar'),
+    cloudDot: $('cloudDot'),
+    cloudSheetName: $('cloudSheetName'),
+    cloudMeta: $('cloudMeta'),
+    btnOpenSheet: $('btnOpenSheet'),
+    btnCloudSync: $('btnCloudSync'),
+    btnCloudLogout: $('btnCloudLogout'),
+    cloudOfflineBanner: $('cloudOfflineBanner'),
+    cloudOfflineText: $('cloudOfflineText'),
+    btnCloudRetry: $('btnCloudRetry'),
+
+    authOverlay: $('authOverlay'),
+    authForm: $('authForm'),
+    authUrlGroup: $('authUrlGroup'),
+    authApiUrl: $('authApiUrl'),
+    authUrlSummary: $('authUrlSummary'),
+    btnToggleUrlEdit: $('btnToggleUrlEdit'),
+    authUsername: $('authUsername'),
+    authPassword: $('authPassword'),
+    btnTogglePw: $('btnTogglePw'),
+    authError: $('authError'),
+    btnAuthSubmit: $('btnAuthSubmit'),
+    btnAuthSubmitLabel: $('btnAuthSubmitLabel'),
+    btnUseOffline: $('btnUseOffline'),
+    backupHelpText: $('backupHelpText'),
+    btnConnectCloud: $('btnConnectCloud'),
 
     sumCredit: $('sumCredit'),
     sumCreditCount: $('sumCreditCount'),
@@ -289,6 +336,35 @@
         });
       return;
     }
+    if (state.cloudMode) {
+      const snapshotEntries = state.entries.map((e) => ({ ...e }));
+      saveCloudCache();
+      state.cloudSyncing = true;
+      state.cloudError = '';
+      renderCloudBar();
+      flashSaveStatus('Syncing to Google Sheet…');
+      enqueueCloudWrite(async () => {
+        try {
+          const res = await cloudRequest('replaceEntries', { entries: snapshotEntries });
+          if (res && res.data) {
+            state.cloudSyncing = false;
+            state.cloudError = '';
+            applyCloudSnapshot(res.data);
+          }
+        } catch (err) {
+          state.cloudSyncing = false;
+          if (err && err.code === 'UNAUTHORIZED') {
+            handleCloudUnauthorized(err.message);
+            return;
+          }
+          state.cloudError = (err && err.message) || 'Could not reach Google Sheet.';
+          renderCloudBar();
+          flashSaveStatus('Cloud sync failed', true);
+          showToast('Could not sync to Google Sheet. Your change is cached — click Retry Sync.');
+        }
+      });
+      return;
+    }
     try {
       localStorage.setItem(STORAGE_KEY_ENTRIES, JSON.stringify(state.entries));
       flashSaveStatus('Saved locally');
@@ -314,12 +390,358 @@
         });
       return;
     }
+    if (state.cloudMode) {
+      const snapshotSettings = { ...state.settings };
+      saveCloudCache();
+      state.cloudSyncing = true;
+      state.cloudError = '';
+      renderCloudBar();
+      flashSaveStatus('Saving settings to Google Sheet…');
+      enqueueCloudWrite(async () => {
+        try {
+          const res = await cloudRequest('saveSettings', { settings: snapshotSettings });
+          if (res && res.data) {
+            state.cloudSyncing = false;
+            state.cloudError = '';
+            applyCloudSnapshot(res.data);
+            renderAll();
+          }
+        } catch (err) {
+          state.cloudSyncing = false;
+          if (err && err.code === 'UNAUTHORIZED') {
+            handleCloudUnauthorized(err.message);
+            return;
+          }
+          state.cloudError = (err && err.message) || 'Could not save settings to Google Sheet.';
+          renderCloudBar();
+          flashSaveStatus('Save failed', true);
+          showToast('Could not save settings to Google Sheet.');
+        }
+      });
+      return;
+    }
     try {
       localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(state.settings));
       flashSaveStatus('Settings saved');
     } catch {
       flashSaveStatus('Save failed', true);
     }
+  }
+
+  /* -------------------- Cloud (Google Sheets / Apps Script) -------------------- */
+
+  function getSavedCloudUrl() {
+    if (DEFAULT_CLOUD_API_URL) return DEFAULT_CLOUD_API_URL.trim();
+    try {
+      return (localStorage.getItem(STORAGE_KEY_CLOUD_URL) || '').trim();
+    } catch {
+      return '';
+    }
+  }
+
+  function isValidAppsScriptUrl(url) {
+    return /^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec(\?.*)?$/.test(String(url || '').trim());
+  }
+
+  function saveCloudCache() {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY_CLOUD_CACHE,
+        JSON.stringify({
+          entries: state.entries,
+          settings: state.settings,
+          sheetName: state.cloudSheetName,
+          sheetUrl: state.cloudSheetUrl,
+          lastSaved: state.lastSaved,
+        })
+      );
+    } catch {
+      // Ignore storage quota errors for cache
+    }
+  }
+
+  function loadCloudCache() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_CLOUD_CACHE);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.entries)) return false;
+      state.entries = parsed.entries.map(normalizeEntry);
+      if (parsed.settings) {
+        state.settings = {
+          ...DEFAULT_SETTINGS,
+          ...parsed.settings,
+          defaultTypes: Array.isArray(parsed.settings.defaultTypes) ? parsed.settings.defaultTypes : DEFAULT_SETTINGS.defaultTypes,
+          defaultModes: Array.isArray(parsed.settings.defaultModes) ? parsed.settings.defaultModes : DEFAULT_SETTINGS.defaultModes,
+        };
+      }
+      state.cloudSheetName = parsed.sheetName || state.cloudSheetName;
+      state.cloudSheetUrl = parsed.sheetUrl || state.cloudSheetUrl;
+      state.lastSaved = parsed.lastSaved || '';
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function enqueueCloudWrite(task) {
+    cloudWriteQueue = cloudWriteQueue.then(task, task);
+    return cloudWriteQueue;
+  }
+
+  async function cloudRequest(action, payload = {}, overrideUrl = '', overrideToken = '') {
+    const url = (overrideUrl || state.cloudApiUrl || getSavedCloudUrl()).trim();
+    if (!url) {
+      const err = new Error('Missing Google Apps Script URL.');
+      err.code = 'MISSING_URL';
+      throw err;
+    }
+    const token = overrideToken || state.cloudToken || '';
+    const res = await fetch(url, {
+      method: 'POST',
+      // Use text/plain to avoid CORS preflight OPTIONS requests on Google Apps Script.
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action, token, ...payload }),
+      redirect: 'follow',
+    });
+    if (!res.ok) {
+      const err = new Error(`Cloud request failed (HTTP ${res.status}).`);
+      err.code = 'HTTP_ERROR';
+      throw err;
+    }
+    let data;
+    try {
+      data = await res.json();
+    } catch {
+      const err = new Error('Unexpected response from Google Apps Script. Make sure it is deployed as a Web App accessible to "Anyone".');
+      err.code = 'BAD_RESPONSE';
+      throw err;
+    }
+    if (!data || !data.ok) {
+      const err = new Error((data && data.error) || 'Cloud request failed.');
+      err.code = (data && data.code) || 'API_ERROR';
+      throw err;
+    }
+    return data;
+  }
+
+  function applyCloudSnapshot(snap) {
+    state.cloudMode = true;
+    state.desktopMode = false;
+    state.cloudSheetName = snap.sheetName || 'Google Sheet';
+    state.cloudSheetUrl = snap.sheetUrl || '';
+    if (snap.username) state.cloudUser = snap.username;
+    state.lastSaved = snap.lastSaved || '';
+    if (snap.settings) {
+      state.settings = {
+        ...DEFAULT_SETTINGS,
+        ...snap.settings,
+        defaultTypes: Array.isArray(snap.settings.defaultTypes) ? snap.settings.defaultTypes : DEFAULT_SETTINGS.defaultTypes,
+        defaultModes: Array.isArray(snap.settings.defaultModes) ? snap.settings.defaultModes : DEFAULT_SETTINGS.defaultModes,
+      };
+    }
+    if (Array.isArray(snap.entries)) {
+      state.entries = snap.entries.map(normalizeEntry);
+    }
+    saveCloudCache();
+    renderCloudBar();
+  }
+
+  function renderCloudBar() {
+    if (!state.cloudMode) {
+      el.cloudBar.hidden = true;
+      el.cloudOfflineBanner.hidden = true;
+      el.btnConnectCloud.hidden = state.desktopMode;
+      if (!state.desktopMode) {
+        el.backupHelpText.textContent = 'All records are stored locally in this browser. Connect a Google Sheet for cloud sync across devices.';
+      }
+      return;
+    }
+    el.dbBar.hidden = true;
+    el.dbLockBanner.hidden = true;
+    el.dbExternalBanner.hidden = true;
+    el.cloudBar.hidden = false;
+    el.btnConnectCloud.hidden = true;
+    el.cloudSheetName.textContent = state.cloudSheetName || 'Google Sheet';
+    el.backupHelpText.textContent = 'Your records sync automatically to your Google Sheet. You can also download a JSON backup anytime.';
+
+    if (state.cloudSheetUrl) {
+      el.btnOpenSheet.href = state.cloudSheetUrl;
+      el.btnOpenSheet.hidden = false;
+    } else {
+      el.btnOpenSheet.hidden = true;
+    }
+
+    el.cloudDot.classList.remove('is-syncing', 'is-error', 'is-ok');
+    if (state.cloudSyncing) {
+      el.cloudDot.classList.add('is-syncing');
+      el.cloudMeta.textContent = 'Syncing…';
+    } else if (state.cloudError) {
+      el.cloudDot.classList.add('is-error');
+      el.cloudMeta.textContent = 'Sync issue';
+    } else {
+      el.cloudDot.classList.add('is-ok');
+      const who = state.cloudUser ? `${state.cloudUser} · ` : '';
+      el.cloudMeta.textContent = state.lastSaved ? `${who}Synced · ${state.lastSaved}` : `${who}Connected`;
+      flashSaveStatus(`Synced with Google Sheet`);
+    }
+
+    el.cloudOfflineBanner.hidden = !state.cloudError;
+    if (state.cloudError) {
+      el.cloudOfflineText.innerHTML = `<strong>Could not sync with Google Sheet:</strong> ${escapeHtml(state.cloudError)}`;
+    }
+  }
+
+  function showAuthOverlay(message = '', forceEditUrl = false) {
+    const savedUrl = state.cloudApiUrl || getSavedCloudUrl();
+    el.authApiUrl.value = savedUrl;
+    const hideUrlInput = Boolean(savedUrl) && !forceEditUrl;
+    el.authUrlGroup.hidden = hideUrlInput;
+    el.authUrlSummary.hidden = !hideUrlInput;
+    if (state.cloudUser && !el.authUsername.value) {
+      el.authUsername.value = state.cloudUser;
+    }
+    el.authPassword.value = '';
+    if (message) {
+      el.authError.textContent = message;
+      el.authError.hidden = false;
+    } else {
+      el.authError.hidden = true;
+    }
+    el.btnAuthSubmit.disabled = false;
+    el.btnAuthSubmitLabel.textContent = 'Sign In';
+    el.authOverlay.hidden = false;
+    setTimeout(() => {
+      if (!hideUrlInput) el.authApiUrl.focus();
+      else if (!el.authUsername.value) el.authUsername.focus();
+      else el.authPassword.focus();
+    }, 30);
+  }
+
+  function hideAuthOverlay() {
+    el.authOverlay.hidden = true;
+    el.authError.hidden = true;
+  }
+
+  function handleCloudUnauthorized(message) {
+    state.cloudToken = '';
+    state.cloudSyncing = false;
+    state.entries = [];
+    try {
+      localStorage.removeItem(STORAGE_KEY_CLOUD_TOKEN);
+      localStorage.removeItem(STORAGE_KEY_CLOUD_CACHE);
+    } catch {
+      // Ignore
+    }
+    renderCloudBar();
+    renderAll();
+    showAuthOverlay(message || 'Session expired. Please sign in again.');
+  }
+
+  async function syncFromCloud(silent = false) {
+    if (!state.cloudMode || !state.cloudToken) return;
+    state.cloudSyncing = true;
+    state.cloudError = '';
+    renderCloudBar();
+    try {
+      const res = await cloudRequest('state');
+      state.cloudSyncing = false;
+      state.cloudError = '';
+      if (res && res.data) {
+        applyCloudSnapshot(res.data);
+        renderAll();
+        if (!silent) showToast(`Synced ${state.entries.length} entries from ${state.cloudSheetName}.`);
+      }
+    } catch (err) {
+      state.cloudSyncing = false;
+      if (err && err.code === 'UNAUTHORIZED') {
+        handleCloudUnauthorized(err.message);
+        return;
+      }
+      state.cloudError = (err && err.message) || 'Network error while syncing.';
+      renderCloudBar();
+      if (!silent) showToast('Could not sync from Google Sheet.');
+    }
+  }
+
+  async function handleAuthSubmit(e) {
+    e.preventDefault();
+    const url = (el.authUrlGroup.hidden ? (state.cloudApiUrl || getSavedCloudUrl()) : el.authApiUrl.value).trim();
+    const username = el.authUsername.value.trim();
+    const password = el.authPassword.value;
+
+    if (!url || !isValidAppsScriptUrl(url)) {
+      el.authError.textContent = 'Enter a valid Google Apps Script Web App URL ending in /exec.';
+      el.authError.hidden = false;
+      el.authUrlGroup.hidden = false;
+      el.authUrlSummary.hidden = true;
+      el.authApiUrl.focus();
+      return;
+    }
+    if (!username || !password) {
+      el.authError.textContent = 'Please enter both username and password.';
+      el.authError.hidden = false;
+      return;
+    }
+
+    el.authError.hidden = true;
+    el.btnAuthSubmit.disabled = true;
+    el.btnAuthSubmitLabel.textContent = 'Signing in…';
+
+    try {
+      const res = await cloudRequest('login', { username, password }, url, '');
+      state.cloudApiUrl = url;
+      state.cloudToken = res.token;
+      state.cloudUser = res.username || username;
+      state.cloudMode = true;
+      state.cloudError = '';
+      state.cloudSyncing = false;
+      try {
+        localStorage.setItem(STORAGE_KEY_CLOUD_URL, url);
+        localStorage.setItem(STORAGE_KEY_CLOUD_TOKEN, res.token);
+        localStorage.setItem(STORAGE_KEY_CLOUD_USER, state.cloudUser);
+        localStorage.removeItem(STORAGE_KEY_OFFLINE_PREF);
+      } catch {
+        // Ignore
+      }
+      if (res.data) {
+        applyCloudSnapshot(res.data);
+      }
+      hideAuthOverlay();
+      renderAll();
+      showToast(`Signed in as ${state.cloudUser}. Synced with Google Sheet.`);
+    } catch (err) {
+      el.authError.textContent = (err && err.message) || 'Could not sign in.';
+      el.authError.hidden = false;
+      el.btnAuthSubmit.disabled = false;
+      el.btnAuthSubmitLabel.textContent = 'Sign In';
+    }
+  }
+
+  async function handleCloudLogout() {
+    if (!confirm('Sign out of Daily Ledger on this browser?')) return;
+    const url = state.cloudApiUrl;
+    const token = state.cloudToken;
+    try {
+      if (url && token) {
+        await cloudRequest('logout', {}, url, token);
+      }
+    } catch {
+      // Clear local session even if offline
+    }
+    state.cloudToken = '';
+    state.cloudError = '';
+    state.cloudSyncing = false;
+    state.entries = [];
+    try {
+      localStorage.removeItem(STORAGE_KEY_CLOUD_TOKEN);
+      localStorage.removeItem(STORAGE_KEY_CLOUD_CACHE);
+    } catch {
+      // Ignore
+    }
+    renderCloudBar();
+    renderAll();
+    showAuthOverlay('Signed out. Enter your username and password to reconnect.');
   }
 
   async function apiRequest(url, options = {}) {
@@ -1693,7 +2115,43 @@
       apiPost('/api/reveal-finder').catch(() => showToast('Could not show file location.'));
     });
 
-    window.addEventListener('focus', checkExternalExcelChanges);
+    // Cloud (Google Sheets / Apps Script) actions
+    el.authForm.addEventListener('submit', handleAuthSubmit);
+    el.btnToggleUrlEdit.addEventListener('click', () => {
+      el.authUrlGroup.hidden = false;
+      el.authUrlSummary.hidden = true;
+      el.authApiUrl.focus();
+    });
+    el.btnTogglePw.addEventListener('click', () => {
+      const showing = el.authPassword.type === 'text';
+      el.authPassword.type = showing ? 'password' : 'text';
+      el.btnTogglePw.textContent = showing ? 'Show' : 'Hide';
+      el.btnTogglePw.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+    });
+    el.btnUseOffline.addEventListener('click', () => {
+      try {
+        localStorage.setItem(STORAGE_KEY_OFFLINE_PREF, '1');
+      } catch {
+        // Ignore
+      }
+      state.cloudMode = false;
+      hideAuthOverlay();
+      loadData();
+      renderCloudBar();
+      renderAll();
+      showToast('Using offline browser storage. Connect Google Sheet anytime in Settings.');
+    });
+    el.btnCloudSync.addEventListener('click', () => syncFromCloud(false));
+    el.btnCloudRetry.addEventListener('click', () => syncFromCloud(false));
+    el.btnCloudLogout.addEventListener('click', handleCloudLogout);
+    el.btnConnectCloud.addEventListener('click', () => {
+      el.settingsModal.close();
+      showAuthOverlay('', !getSavedCloudUrl());
+    });
+
+    window.addEventListener('focus', () => {
+      checkExternalExcelChanges();
+    });
 
     // Info tooltip buttons ('i') — hover, focus, or click
     let pinnedTipBtn = null;
@@ -1759,6 +2217,7 @@
 
     // Helpful keyboard shortcuts
     document.addEventListener('keydown', (e) => {
+      if (!el.authOverlay.hidden) return;
       if (e.key === 'Escape' && state.editingId && !el.settingsModal.open) {
         cancelInlineEdit();
       } else if (e.key === '/' && !el.settingsModal.open) {
@@ -1785,16 +2244,49 @@
         const snap = await res.json();
         if (snap && snap.mode === 'desktop') {
           applyServerSnapshot(snap);
+          renderCloudBar();
           renderAll();
           return;
         }
       }
     } catch {
-      // Static browser fallback
+      // Static browser / GitHub Pages mode
+    }
+
+    // Cloud (Google Sheets via Apps Script) one-time login flow
+    const savedUrl = getSavedCloudUrl();
+    let savedToken = '';
+    let savedUser = '';
+    let offlinePref = false;
+    try {
+      savedToken = (localStorage.getItem(STORAGE_KEY_CLOUD_TOKEN) || '').trim();
+      savedUser = (localStorage.getItem(STORAGE_KEY_CLOUD_USER) || '').trim();
+      offlinePref = localStorage.getItem(STORAGE_KEY_OFFLINE_PREF) === '1';
+    } catch {
+      // Ignore storage access errors
+    }
+
+    state.cloudApiUrl = savedUrl;
+    state.cloudToken = savedToken;
+    state.cloudUser = savedUser;
+
+    if (savedUrl && savedToken) {
+      // Show cached data immediately while verifying token & pulling fresh rows
+      state.cloudMode = true;
+      loadCloudCache();
+      renderCloudBar();
+      renderAll();
+      await syncFromCloud(true);
+      return;
     }
 
     loadData();
+    renderCloudBar();
     renderAll();
+
+    if (!offlinePref) {
+      showAuthOverlay('', !savedUrl);
+    }
   }
 
   init();

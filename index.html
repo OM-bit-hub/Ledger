@@ -95,6 +95,26 @@
       <button type="button" class="btn btn-primary btn-xs" id="btnReloadFromExt">Reload Now</button>
     </div>
 
+    <!-- Google Sheet Database Strip (Cloud / GitHub Pages Mode) -->
+    <div class="cloud-bar no-print" id="cloudBar" hidden>
+      <div class="db-info">
+        <span class="db-dot cloud-dot" id="cloudDot" aria-hidden="true"></span>
+        <span class="db-label">Google Sheet:</span>
+        <strong class="db-name cloud-name" id="cloudSheetName">Daily Ledger</strong>
+        <span class="db-meta" id="cloudMeta">Signed in</span>
+      </div>
+      <div class="db-actions">
+        <a class="btn btn-cloud btn-xs" id="btnOpenSheet" href="#" target="_blank" rel="noopener noreferrer" hidden title="Open your Google Sheet in a new tab">Open Sheet</a>
+        <button type="button" class="btn btn-ghost btn-xs" id="btnCloudSync" title="Fetch latest rows from Google Sheets">Sync Now</button>
+        <button type="button" class="btn btn-ghost btn-xs" id="btnCloudLogout" title="Sign out on this browser">Sign Out</button>
+      </div>
+    </div>
+
+    <div class="db-alert db-alert-warn no-print" id="cloudOfflineBanner" hidden>
+      <span id="cloudOfflineText"><strong>Cloud sync paused.</strong> Showing your last cached entries.</span>
+      <button type="button" class="btn btn-primary btn-xs" id="btnCloudRetry">Retry Sync</button>
+    </div>
+
     <!-- Print-only Meta Strip -->
     <div class="print-meta" id="printMeta"></div>
 
@@ -436,11 +456,12 @@
 
         <div class="backup-section">
           <h3>Backup &amp; Data</h3>
-          <p class="field-help">All records are stored locally in this browser. Export a backup anytime for safekeeping or to move to another computer.</p>
+          <p class="field-help" id="backupHelpText">All records are stored locally in this browser. Export a backup anytime for safekeeping or to move to another computer.</p>
           <div class="backup-buttons">
             <button type="button" class="btn btn-ghost btn-sm" id="btnExportJson">Download JSON Backup</button>
             <button type="button" class="btn btn-ghost btn-sm" id="btnImportJson">Restore JSON Backup</button>
             <input type="file" id="jsonFileInput" accept=".json,application/json" hidden />
+            <button type="button" class="btn btn-cloud btn-sm" id="btnConnectCloud" hidden>Connect Google Sheet</button>
             <button type="button" class="btn btn-danger-ghost btn-sm" id="btnClearAll">Delete All Entries</button>
           </div>
         </div>
@@ -452,6 +473,65 @@
       </div>
     </form>
   </dialog>
+
+  <!-- One-Time Cloud Login Overlay (GitHub Pages / Google Sheets Mode) -->
+  <div id="authOverlay" class="auth-overlay no-print" role="dialog" aria-modal="true" aria-labelledby="authHeading" hidden>
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="brand-mark auth-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            <line x1="8" y1="7" x2="16" y2="7"></line>
+            <line x1="8" y1="11" x2="16" y2="11"></line>
+            <line x1="8" y1="15" x2="12" y2="15"></line>
+          </svg>
+        </div>
+        <div>
+          <h2 id="authHeading" class="auth-title">Daily Ledger Sign In</h2>
+          <p class="auth-subtitle">One-time login — remembered on this device until you sign out.</p>
+        </div>
+      </div>
+
+      <form id="authForm" class="auth-form" autocomplete="on">
+        <div class="field" id="authUrlGroup">
+          <div class="label-row">
+            <label for="authApiUrl">Google Apps Script URL</label>
+          </div>
+          <input type="url" id="authApiUrl" name="apiUrl" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" spellcheck="false" />
+          <small class="field-help">Paste the Web App <code>/exec</code> URL from your Google Sheet's Apps Script deployment.</small>
+        </div>
+
+        <div class="auth-url-summary" id="authUrlSummary" hidden>
+          <span class="auth-url-badge">Server connected</span>
+          <button type="button" class="auth-link-btn" id="btnToggleUrlEdit">Change URL</button>
+        </div>
+
+        <div class="field">
+          <label for="authUsername">Username</label>
+          <input type="text" id="authUsername" name="username" placeholder="Enter username" autocomplete="username" required />
+        </div>
+
+        <div class="field">
+          <label for="authPassword">Password</label>
+          <div class="auth-pw-wrap">
+            <input type="password" id="authPassword" name="password" placeholder="Enter password" autocomplete="current-password" required />
+            <button type="button" class="auth-pw-toggle" id="btnTogglePw" aria-label="Show password">Show</button>
+          </div>
+        </div>
+
+        <div class="form-error" id="authError" role="alert" hidden></div>
+
+        <button type="submit" class="btn btn-primary auth-submit" id="btnAuthSubmit">
+          <span id="btnAuthSubmitLabel">Sign In</span>
+        </button>
+
+        <div class="auth-footer">
+          <button type="button" class="auth-link-btn" id="btnUseOffline">Use offline in this browser instead</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- Shared Floating Info Tooltip -->
   <div id="infoTooltip" class="info-tooltip no-print" role="tooltip" hidden></div>
