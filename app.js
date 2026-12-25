@@ -594,10 +594,11 @@
 
   function showAuthOverlay(message = '', forceEditUrl = false) {
     const savedUrl = state.cloudApiUrl || getSavedCloudUrl();
+    const isPreconfigured = Boolean(DEFAULT_CLOUD_API_URL);
     el.authApiUrl.value = savedUrl;
-    const hideUrlInput = Boolean(savedUrl) && !forceEditUrl;
+    const hideUrlInput = Boolean(savedUrl) && (isPreconfigured || !forceEditUrl);
     el.authUrlGroup.hidden = hideUrlInput;
-    el.authUrlSummary.hidden = !hideUrlInput;
+    el.authUrlSummary.hidden = isPreconfigured || !hideUrlInput;
     if (state.cloudUser && !el.authUsername.value) {
       el.authUsername.value = state.cloudUser;
     }
