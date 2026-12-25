@@ -45,7 +45,7 @@ var DEFAULT_TYPES = [
 ];
 var DEFAULT_MODES = ['Cash', 'UPI', 'Bank Transfer', 'Card', 'Cheque'];
 var DEFAULT_UI_SETTINGS = {
-  title: 'Daily Ledger',
+  title: "Sanjay's Daily Ledger",
   subtitle: 'Cloud register synced with Google Sheets',
   currency: 'INR',
   customCurrency: '',

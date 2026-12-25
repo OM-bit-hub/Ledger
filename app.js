@@ -23,7 +23,7 @@
   };
 
   const DEFAULT_SETTINGS = {
-    title: 'Daily Ledger',
+    title: "Sanjay's Daily Ledger",
     subtitle: 'Simple transaction register',
     currency: 'INR',
     customCurrency: '',
@@ -720,7 +720,7 @@
   }
 
   async function handleCloudLogout() {
-    if (!confirm('Sign out of Daily Ledger on this browser?')) return;
+    if (!confirm("Sign out of Sanjay's Daily Ledger on this browser?")) return;
     const url = state.cloudApiUrl;
     const token = state.cloudToken;
     try {
@@ -899,9 +899,9 @@
   }
 
   function applySettingsToUI() {
-    el.ledgerTitle.textContent = state.settings.title || 'Daily Ledger';
+    el.ledgerTitle.textContent = state.settings.title || "Sanjay's Daily Ledger";
     el.ledgerSubtitle.textContent = state.settings.subtitle || 'Simple transaction register';
-    document.title = `${state.settings.title || 'Daily Ledger'} — Simple Transaction Register`;
+    document.title = `${state.settings.title || "Sanjay's Daily Ledger"} — Simple Transaction Register`;
 
     const { symbol } = getCurrencyMeta();
     document.querySelectorAll('.curr-sym').forEach((span) => {
