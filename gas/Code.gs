@@ -347,7 +347,7 @@ function handleReplaceEntries_(req, username) {
       var dataRange = ledger.getRange(START_ROW, 2, inputRows.length, 9);
       dataRange.setValues(inputRows);
       // Format Date, Debit, Credit cleanly so sheets & formulas stay sharp.
-      ledger.getRange(START_ROW, 2, inputRows.length, 1).setNumberFormat('dd-mmm-yyyy');
+      ledger.getRange(START_ROW, 2, inputRows.length, 1).setNumberFormat('dd/mm/yyyy');
       ledger.getRange(START_ROW, 6, inputRows.length, 2).setNumberFormat('#,##0.00');
       ledger.getRange(START_ROW, 12, metaRows.length, 2).setValues(metaRows);
     }
@@ -736,6 +736,10 @@ function sheetValToIso_(val, tz) {
   var s = String(val).trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
   if (/^\d{4}-\d{2}-\d{2}T/.test(s)) return s.slice(0, 10);
+  var dmy = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/.exec(s);
+  if (dmy) {
+    return dmy[3] + '-' + ('0' + dmy[2]).slice(-2) + '-' + ('0' + dmy[1]).slice(-2);
+  }
   return '';
 }
 

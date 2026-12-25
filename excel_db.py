@@ -138,7 +138,7 @@ def _build_styles_xml() -> str:
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <numFmts count="4">
     <numFmt numFmtId="164" formatCode="₹#,##0.00;-₹#,##0.00;&quot;-&quot;"/>
-    <numFmt numFmtId="165" formatCode="dd-mmm-yyyy"/>
+    <numFmt numFmtId="165" formatCode="dd/mm/yyyy"/>
     <numFmt numFmtId="166" formatCode="mmm yyyy"/>
     <numFmt numFmtId="167" formatCode="#,##0"/>
   </numFmts>

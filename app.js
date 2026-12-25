@@ -228,9 +228,8 @@
 
   function formatDisplayDate(iso) {
     if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '—';
-    const [y, m, d] = iso.split('-').map(Number);
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return `${String(d).padStart(2, '0')} ${months[m - 1]} ${y}`;
+    const [y, m, d] = iso.split('-');
+    return `${d.padStart(2, '0')}/${m.padStart(2, '0')}/${y}`;
   }
 
   function getCurrencyMeta() {
